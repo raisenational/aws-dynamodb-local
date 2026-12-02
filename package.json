@@ -28,9 +28,10 @@
   "devDependencies": {
     "@aws-sdk/client-dynamodb": "^3.428.0",
     "@tsconfig/node-lts": "^22.0.4",
-    "tsconfig-domdomegg": "^1.0.0",
+    "@types/node": "^25.9.12",
     "eslint": "^9.39.2",
     "eslint-config-domdomegg": "^2.0.9",
+    "tsconfig-domdomegg": "^1.0.0",
     "typescript": "^5.9.3",
     "vitest": "^4.0.17"
   },
