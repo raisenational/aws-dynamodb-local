@@ -23,7 +23,7 @@
     "prepublishOnly": "npm run clean && npm run build"
   },
   "dependencies": {
-    "tar": "^7.5.6"
+    "tar": "^8.0.5"
   },
   "devDependencies": {
     "@aws-sdk/client-dynamodb": "^3.428.0",

@@ -1,5 +1,4 @@
 import {get} from 'node:https';
-import {createUnzip} from 'node:zlib';
 import {extract} from 'tar';
 import {existsSync, mkdirSync} from 'node:fs';
 import {join, resolve} from 'node:path';
@@ -57,16 +56,15 @@ const downloadTarGz = async (url: string, destinationDirectory: string) => {
 				throw new Error(`Got status code ${response.statusCode} when attempting to download from ${url}`);
 			}
 
-			response
-				.pipe(createUnzip())
-				.pipe(extract({
-					cwd: destinationDirectory,
-				}))
-				.on('end', () => {
+			extract({
+				cwd: destinationDirectory,
+				input: response,
+			})
+				.then(() => {
 					res();
 				})
-				.on('error', (err) => {
-					throw new Error(`Error while downloading: ${err}`);
+				.catch((err: unknown) => {
+					throw new Error(`Error while downloading: ${String(err)}`);
 				});
 		})
 			.on('error', (err) => {
