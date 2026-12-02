@@ -1,4 +1,7 @@
 import {get} from 'node:https';
+import {type IncomingMessage} from 'node:http';
+import {createGunzip} from 'node:zlib';
+import {pipeline} from 'node:stream/promises';
 import {extract} from 'tar';
 import {existsSync, mkdirSync} from 'node:fs';
 import {join, resolve} from 'node:path';
@@ -48,27 +51,35 @@ export const install = async (arg0?: (() => unknown) | Partial<InstallOptions>, 
 	}
 };
 
-const downloadTarGz = async (url: string, destinationDirectory: string) => {
-	return new Promise<void>((res) => {
-		mkdirSync(destinationDirectory, {recursive: true});
-		get(url, (response) => {
-			if (response.statusCode !== 200) {
-				throw new Error(`Got status code ${response.statusCode} when attempting to download from ${url}`);
-			}
+const download = async (url: string): Promise<IncomingMessage> => new Promise((res, rej) => {
+	get(url, (response) => {
+		if (response.statusCode !== 200) {
+			response.resume();
+			rej(new Error(`Got status code ${response.statusCode} when attempting to download from ${url}`));
+			return;
+		}
 
-			extract({
-				cwd: destinationDirectory,
-				input: response,
-			})
-				.then(() => {
-					res();
-				})
-				.catch((err: unknown) => {
-					throw new Error(`Error while downloading: ${String(err)}`);
-				});
-		})
-			.on('error', (err) => {
-				throw new Error(`Error while downloading: ${err}`);
-			});
-	});
+		res(response);
+	}).on('error', rej);
+});
+
+const downloadTarGz = async (url: string, destinationDirectory: string): Promise<void> => {
+	let response: IncomingMessage | undefined;
+	try {
+		mkdirSync(destinationDirectory, {recursive: true});
+		response = await download(url);
+		// Decompress here rather than letting tar detect gzip itself: as of tar
+		// 8.0.5 its built-in gunzip throws an uncaught TypeError (crashing the
+		// process) when the input stream errors mid-way, e.g. a dropped
+		// connection. pipeline() forwards a response error to gunzip, which
+		// extract() then rejects with.
+		const gunzip = createGunzip();
+		await Promise.all([
+			pipeline(response, gunzip),
+			extract({cwd: destinationDirectory, input: gunzip}),
+		]);
+	} catch (err) {
+		response?.destroy();
+		throw new Error(`Error while downloading from ${url}: ${err instanceof Error ? err.message : String(err)}`, {cause: err});
+	}
 };
